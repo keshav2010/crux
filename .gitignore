@@ -1,0 +1,10 @@
+# Build output
+/bin/
+*.exe
+
+# Local Crux data (never commit)
+.crux/
+
+# Editor and OS
+.DS_Store
+Thumbs.db

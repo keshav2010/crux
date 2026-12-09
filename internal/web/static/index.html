@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crux</title>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <span class="brand"><span class="logo" aria-hidden="true"></span>Crux</span>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="chat" role="tab" title="Talk to your agents">Chat</button>
+      <button class="tab" data-tab="activity" role="tab" title="See what your agents are doing and who is waiting on whom">Activity<span id="activity-count" class="count hidden"></span></button>
+      <button class="tab" data-tab="setup" role="tab" title="Connect an AI and download models">Setup</button>
+      <button class="tab" data-tab="agents" role="tab" title="Create and edit your assistants">Agents</button>
+      <button class="tab" data-tab="memory" role="tab" title="What your agents have learned about you">Memory</button>
+      <button class="tab" data-tab="help" role="tab" title="How Crux works, in plain words">Help</button>
+    </nav>
+    <span id="conn" class="conn" title="connection to the Crux daemon">connecting…</span>
+    <button id="theme" class="icon-btn" type="button" title="Switch between light and dark" aria-label="Switch between light and dark theme"></button>
+  </header>
+
+  <div id="banner" class="banner hidden" role="alert"></div>
+
+  <main>
+    <!-- ================= Chat ================= -->
+    <section id="view-chat" class="view chat">
+      <aside class="agents">
+        <h2>Your agents</h2>
+        <ul id="agent-list"></ul>
+        <p class="side-note">An <b>agent</b> is an assistant with its own personality and memory. Add more on the <a href="#" data-goto="agents">Agents</a> tab.</p>
+      </aside>
+      <div class="conversation">
+        <div class="chat-title-row">
+          <div id="chat-title" class="chat-title"></div>
+          <select id="agent-select" class="agent-select" aria-label="Choose an agent"></select>
+        </div>
+        <div id="chat-callout" class="callout hidden">
+          <div>
+            <strong>You're talking to a built-in test model.</strong>
+            It only repeats what you say back to you, so you can try Crux without setting anything up.
+          </div>
+          <button class="primary" type="button" data-goto="setup">Connect a real AI</button>
+        </div>
+        <div id="agent-tasks" class="agent-tasks hidden" aria-label="What this agent is working on"></div>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <form id="composer" class="composer" autocomplete="off">
+          <div id="mention-menu" class="mention-menu hidden" role="listbox"></div>
+          <textarea id="input" rows="1" placeholder="Message your agent…  (Enter to send, Shift+Enter for a new line)" aria-label="Message"></textarea>
+          <button id="send" type="submit" aria-label="Send" title="Send (Enter)"></button>
+        </form>
+        <div id="route-hint" class="route-hint"></div>
+      </div>
+    </section>
+
+    <!-- ================= Activity ================= -->
+    <section id="view-activity" class="view hidden">
+      <div class="page-head">
+        <h1>Activity</h1>
+        <p>Every message you send, and every task an agent hands to another agent, is a <b>run</b>. This page shows who is working on what, and who is waiting on whom. An agent does one thing at a time, so extra requests wait in line.</p>
+      </div>
+      <div id="activity-summary" class="stat-grid"></div>
+      <h2 class="section">Your agents right now</h2>
+      <div id="activity-agents" class="load-cards"></div>
+      <h2 class="section">Who is waiting on whom</h2>
+      <div id="activity-graph-box" class="graph-box"></div>
+      <h2 class="section">Run history</h2>
+      <div class="filters">
+        <label>Agent <select id="hist-agent"></select></label>
+        <label>Show
+          <select id="hist-group">
+            <option value="all">everything</option>
+            <option value="active">still going</option>
+            <option value="done">finished</option>
+            <option value="problems">failed or cancelled</option>
+          </select>
+        </label>
+        <span id="hist-count" class="muted tiny"></span>
+      </div>
+      <div id="hist-box"></div>
+    </section>
+
+    <!-- ================= Setup ================= -->
+    <section id="view-setup" class="view hidden">
+      <div class="page-head">
+        <h1>Connect an AI</h1>
+        <p>Crux is the app around the AI: it keeps your conversations and what it learns about you. The thinking is done by an <b>AI model</b> that you connect here. Follow the three steps, top to bottom.</p>
+      </div>
+
+      <ol id="steps" class="steps"></ol>
+
+      <!-- Step 1 -->
+      <section class="step-card" id="step-1">
+        <header><span class="step-num">1</span><div><h2>Choose where the AI runs</h2><p class="muted">Pick one. You can connect both and switch any time.</p></div></header>
+        <div class="option-cards">
+          <article class="option" id="opt-ollama">
+            <h3>Ollama <span class="tag good">on your computer</span></h3>
+            <p>Runs the AI <b>on your own machine</b>. Free, private (nothing leaves your computer) and works offline. Needs a reasonably modern computer, and the free <a href="https://ollama.com" target="_blank" rel="noopener">Ollama app</a> installed and running.</p>
+            <div id="ollama-state" class="option-state"></div>
+            <details class="advanced">
+              <summary>Ollama is on a different address</summary>
+              <input id="ollama-endpoint" type="text" placeholder="http://127.0.0.1:11434" aria-label="Ollama address">
+            </details>
+            <div class="option-actions"><button id="connect-ollama" class="primary" type="button">Connect Ollama</button></div>
+          </article>
+          <article class="option" id="opt-claude">
+            <h3>Claude <span class="tag">in the cloud</span></h3>
+            <p>Runs on <b>Anthropic's servers</b>. Very capable and nothing to install, but it needs an <b>API key</b> from <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>, your messages are sent to Anthropic, and you pay per use.</p>
+            <div id="claude-state" class="option-state"></div>
+            <input id="claude-key" type="password" placeholder="Paste your API key (starts with sk-ant-)" aria-label="Anthropic API key" autocomplete="off">
+            <p class="tiny muted">Your key is stored in your computer's secure keychain, never in a file.</p>
+            <div class="option-actions"><button id="connect-claude" class="primary" type="button">Connect Claude</button></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Step 2 -->
+      <section class="step-card" id="step-2">
+        <header><span class="step-num">2</span><div><h2>Get a model</h2><p class="muted">A <b>model</b> is the actual AI brain. Bigger models are smarter but need more memory and run slower.</p></div></header>
+        <div id="step2-empty" class="hint">Connect an AI in step 1 first.</div>
+        <div id="step2-body" class="hidden">
+          <div class="browse-bar">
+            <label class="inline">Get it from <select id="model-provider" aria-label="AI service"></select></label>
+          </div>
+          <div id="browse-claude" class="hidden">
+            <p class="muted">Pick a Claude model, or type any model name your account can use.</p>
+            <div id="claude-picks" class="chips"></div>
+          </div>
+          <div id="browse-ollama" class="hidden">
+            <p id="browse-note" class="muted"></p>
+            <div class="browse-bar">
+              <select id="browse-kind" aria-label="What kind of model">
+                <option value="chat">Chat models</option>
+                <option value="vision">Models that understand images</option>
+                <option value="embedding">Memory-search models</option>
+                <option value="">Everything</option>
+              </select>
+              <input id="browse-filter" type="text" placeholder="Search by name" aria-label="Search models">
+              <label class="check"><input id="browse-fit" type="checkbox" checked> Hide models too big for this computer</label>
+            </div>
+            <table id="browse-table" class="table"></table>
+            <details class="advanced">
+              <summary>Already downloaded in Ollama</summary>
+              <p class="muted tiny">Models you installed outside Crux. Registering them is instant, nothing is downloaded again.</p>
+              <table id="browse-installed" class="table"></table>
+            </details>
+          </div>
+          <form id="model-form" class="inline-form" autocomplete="off">
+            <input id="model-name" type="text" placeholder="…or type a model name, for example llama3.2:3b" aria-label="Model name" list="model-suggestions">
+            <datalist id="model-suggestions"></datalist>
+            <button type="submit" id="model-add">Add model</button>
+          </form>
+          <div id="browse-progress" class="progress muted" role="status"></div>
+        </div>
+      </section>
+
+      <!-- Step 3 -->
+      <section class="step-card" id="step-3">
+        <header><span class="step-num">3</span><div><h2>Give it to an agent</h2><p class="muted">Agents start out on the built-in test model. Choose which of your models an agent should use.</p></div></header>
+        <div id="step3-empty" class="hint">Add a model in step 2 first.</div>
+        <form id="use-form" class="inline-form hidden" autocomplete="off">
+          <label class="inline">Agent <select id="use-agent" aria-label="Agent"></select></label>
+          <label class="inline">should use <select id="use-model" aria-label="Model"></select></label>
+          <button type="submit">Use this model</button>
+        </form>
+        <div id="use-done" class="success hidden"></div>
+      </section>
+
+      <h2 class="section">Your models</h2>
+      <p class="muted">Everything you have added. <b>Remembers</b> is how much text the model can read at once (its "context window", counted in tokens; about 4 characters, or ¾ of a word, per token).</p>
+      <table id="models-table" class="table"></table>
+
+      <h2 class="section">Memory search <span class="tag">optional, recommended</span></h2>
+      <div class="card">
+        <p>Crux uses a small helper model to tell which of your past messages are in the same thread, and to find the things it learned about you that matter right now. These helper models are tiny and fast (the technical name is <b>embeddings</b>).</p>
+        <div id="status-embeddings" class="embed-state"></div>
+        <form id="embedding-form" class="inline-form" autocomplete="off">
+          <select id="embedding-provider" aria-label="AI service"></select>
+          <input id="embedding-model" type="text" value="nomic-embed-text" aria-label="Memory-search model">
+          <button type="submit">Set up memory search</button>
+        </form>
+        <div id="embedding-progress" class="progress muted" role="status"></div>
+      </div>
+    </section>
+
+    <!-- ================= Agents ================= -->
+    <section id="view-agents" class="view hidden">
+      <div class="page-head">
+        <h1>Agents</h1>
+        <p>An <b>agent</b> is a named assistant. Each one has its own <b>personality</b> (instructions that shape how it answers), its own <b>model</b>, and its own conversations and memory. In chat, start a message with <code>@agent:name</code> to talk to a specific one.</p>
+      </div>
+      <table id="agents-table" class="table"></table>
+
+      <form id="agent-form" class="form-card card" autocomplete="off">
+        <h3 id="agent-form-title">Create an agent</h3>
+        <label class="field">
+          <span>Name</span>
+          <input id="agent-name" type="text" placeholder="for example: coder" aria-label="Agent name">
+          <small>Letters, digits, - and _ only. You will type this after <code>@agent:</code>.</small>
+        </label>
+        <label class="field">
+          <span>Personality</span>
+          <textarea id="agent-persona" rows="3" placeholder="You are a patient tutor who explains things step by step." aria-label="Personality"></textarea>
+          <small>Instructions sent to the model with every message. Leave empty for "You are a helpful assistant."</small>
+        </label>
+        <label class="field">
+          <span>Model</span>
+          <select id="agent-model" aria-label="Model"></select>
+          <small>The AI that answers for this agent. Add more on the Setup tab.</small>
+        </label>
+        <fieldset class="delegation">
+          <legend>Working with other agents</legend>
+          <label class="check"><input id="agent-delegate" type="checkbox"> Let this agent hand tasks to other agents</label>
+          <small>When it is on, the agent can decide on its own to ask another agent for help, for example "ask coder to write this". Off by default.</small>
+          <div id="agent-allow" class="allow-list"></div>
+          <small>Agents ticked here can be asked straight away. If it wants to ask any other agent, a popup asks you first.</small>
+        </fieldset>
+        <details class="advanced">
+          <summary>Advanced: backup models and what to do if the model fails</summary>
+          <fieldset id="agent-fallbacks"><legend>Backup models (tried in order if the main model does not answer)</legend></fieldset>
+          <label class="field">
+            <span>If the main model is down</span>
+            <select id="agent-outage" aria-label="When the model is unavailable">
+              <option value="retry">Try again a few times, then tell me</option>
+              <option value="retry_then_alternative">Try again, then switch to a backup for this message</option>
+              <option value="failover_until_recovered">Switch to a backup until the main model is back</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>If the main model is deleted</span>
+            <select id="agent-removal" aria-label="If the model is removed">
+              <option value="fail">Stop answering until I pick another model</option>
+              <option value="promote_fallback">Promote the first backup to be its main model</option>
+            </select>
+          </label>
+        </details>
+        <div class="form-actions">
+          <button id="agent-submit" type="submit">Create agent</button>
+          <button id="agent-cancel" class="ghost-btn hidden" type="button">Cancel</button>
+        </div>
+        <div id="agent-warn" class="muted" role="status"></div>
+      </form>
+    </section>
+
+    <!-- ================= Memory ================= -->
+    <section id="view-memory" class="view hidden">
+      <div class="page-head">
+        <h1>Memory</h1>
+        <p>While you chat, Crux notices lasting facts about you (your name, preferences, what you are working on) and keeps them, so an agent doesn't need to be told twice. This is everything one agent has learned. Each agent only knows what <b>it</b> learned. You are in control: change or forget anything.</p>
+      </div>
+      <div class="memory-head">
+        <label class="inline">Agent <select id="memory-agent" aria-label="Agent"></select></label>
+      </div>
+      <form id="memory-form" class="memory-form" autocomplete="off">
+        <input id="memory-input" type="text" placeholder="Tell this agent something to remember, for example: I prefer short answers" aria-label="New fact">
+        <button type="submit">Remember</button>
+      </form>
+      <ul id="memory-list" class="facts"></ul>
+    </section>
+
+    <!-- ================= Help ================= -->
+    <section id="view-help" class="view hidden help">
+      <div class="page-head">
+        <h1>How Crux works</h1>
+        <p>New to AI assistants? This page explains the words you will see in Crux.</p>
+      </div>
+
+      <h2 class="section">What happens when you send a message</h2>
+      <ol class="flow">
+        <li><b>You write a message.</b> Crux saves it on your computer first, so it is never lost.</li>
+        <li><b>Crux works out the thread.</b> Your messages are sorted into <i>threads</i>, one per subject, without you doing anything.</li>
+        <li><b>Crux builds the prompt.</b> The AI model remembers nothing between messages, so every time Crux sends it a fresh <i>prompt</i>: the agent's personality, relevant things it learned about you, a summary of the conversation so far, and the latest messages.</li>
+        <li><b>The model answers</b> and the reply streams in word by word. If the model is down, Crux can switch to a backup.</li>
+        <li><b>Crux learns.</b> It notes lasting facts and keeps a summary, ready for next time.</li>
+      </ol>
+      <p>Click the small <span class="info-demo">i</span> under any message to see exactly what was sent to the model for it.</p>
+
+      <h2 class="section">Words you will see</h2>
+      <dl class="glossary">
+        <dt>Agent</dt><dd>A named assistant with its own personality, model, conversations and memory. Talk to one with <code>@agent:name</code>.</dd>
+        <dt>Model</dt><dd>The AI "brain" that writes the answers, such as <code>llama3.2:3b</code> or a Claude model. Bigger models are smarter but slower and need more memory.</dd>
+        <dt>AI service (provider)</dt><dd>Where models run: <b>Ollama</b> on your own computer, or <b>Claude</b> in the cloud.</dd>
+        <dt>Ollama</dt><dd>A free app that runs AI models on your computer. Install it from ollama.com and keep it running.</dd>
+        <dt>Local vs cloud</dt><dd><b>Local</b> models run on your computer: private and free. <b>Cloud</b> models run on a company's servers: usually stronger, but your messages leave your computer and you pay per use.</dd>
+        <dt>Prompt</dt><dd>Everything sent to the model for one answer.</dd>
+        <dt>Token</dt><dd>The unit models read in. About 4 characters, or ¾ of a word.</dd>
+        <dt>Context window</dt><dd>How many tokens a model can read at once. If a conversation is longer, Crux sends a summary plus the most recent messages.</dd>
+        <dt>Thread</dt><dd>A group of related messages about one subject. Crux splits and joins them for you.</dd>
+        <dt>Memory</dt><dd>Lasting facts Crux learned about you, kept per agent. See and edit them on the Memory tab.</dd>
+        <dt>Memory search (embeddings)</dt><dd>A tiny helper model that turns text into numbers so Crux can tell which threads and facts are related.</dd>
+        <dt>Backup model (fallback)</dt><dd>A second model an agent uses if its main one stops answering.</dd>
+        <dt>Run</dt><dd>One task given to one agent: your message, or a task another agent handed over. A run is queued, working, waiting on another agent, or finished. The <b>Activity</b> tab shows them all.</dd>
+        <dt>Delegating</dt><dd>An agent asking another agent to do part of the work. It is off until you switch it on for an agent, and an agent may only ask the agents you allowed. Anyone else needs your approval first.</dd>
+      </dl>
+
+      <h2 class="section">Questions</h2>
+      <details class="faq"><summary>Why does my agent only repeat what I say ("echo: …")?</summary><p>That is the built-in test model, so you can try Crux with nothing set up. Go to <b>Setup</b> to connect a real AI.</p></details>
+      <details class="faq"><summary>How do agents work together?</summary><p>Turn on <b>Let this agent hand tasks to other agents</b> when you edit it on the <b>Agents</b> tab, and tick the agents it may ask. Then ask it something like "ask coder to write a script". You will see the task in coder's own chat, and the <b>Activity</b> tab shows the agent waiting for the answer. You can cancel any task there.</p></details>
+      <details class="faq"><summary>Where is my data?</summary><p>Conversations, memory and settings are stored in a folder on your computer (<code>~/.crux</code>). With Ollama nothing leaves your computer. With Claude, the prompt for each message is sent to Anthropic.</p></details>
+      <details class="faq"><summary>Which model should I pick?</summary><p>Start with the first choice on the Setup tab: Crux checks how much memory your computer has and marks which models should run well.</p></details>
+      <details class="faq"><summary>The UI says my AI service is "not reachable".</summary><p>For Ollama: make sure the Ollama app is installed and running, then press <b>Recheck</b> on the Setup tab. For Claude: check your internet connection and API key.</p></details>
+    </section>
+  </main>
+
+  <div id="approval-scrim" class="scrim hidden"></div>
+  <div id="approval" class="approval hidden" role="alertdialog" aria-modal="true" aria-labelledby="approval-title">
+    <h3 id="approval-title">An agent wants to hand off a task</h3>
+    <p id="approval-who"></p>
+    <blockquote id="approval-task"></blockquote>
+    <p id="approval-where" class="muted"></p>
+    <div class="approval-actions">
+      <button id="approval-approve" class="primary" type="button">Allow this once</button>
+      <button id="approval-always" type="button">Always allow</button>
+      <button id="approval-reject" class="danger-btn" type="button">Don't allow</button>
+      <button id="approval-later" class="ghost-btn" type="button">Decide later</button>
+    </div>
+    <p id="approval-more" class="tiny muted"></p>
+  </div>
+
+  <div id="scrim" class="scrim hidden"></div>
+  <aside id="inspector" class="inspector hidden" role="dialog" aria-modal="true" aria-labelledby="inspector-title">
+    <header class="inspector-head">
+      <div>
+        <h3 id="inspector-title">What was sent to the model</h3>
+        <div id="inspector-sub" class="muted"></div>
+      </div>
+      <div class="inspector-actions">
+        <button id="inspector-copy-json" class="ghost-btn" type="button" title="Copy everything as JSON">Copy JSON</button>
+        <button id="inspector-copy-text" class="ghost-btn" type="button" title="Copy the prompt as plain text">Copy prompt</button>
+        <button id="inspector-close" class="icon-btn" type="button" aria-label="Close" title="Close (Esc)">✕</button>
+      </div>
+    </header>
+    <div id="inspector-body" class="inspector-body"></div>
+  </aside>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
